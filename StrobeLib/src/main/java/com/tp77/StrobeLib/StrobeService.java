@@ -68,6 +68,7 @@ public class StrobeService extends Service {
 	
 	public Handler mScreenPost;
 	public boolean mForeground;
+	private int mForegroundTypes = 0;
 	public Handler mMusicDoneHandler;
 
 	public Handler mBurstDoner;
@@ -209,6 +210,15 @@ public class StrobeService extends Service {
 	public static final String mNotifChannelId = "Strobily_channel";
 	
 	public void goForeground() {
+        int types = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+        if (isAuxPlaying()) {
+            types |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+        }
+        if (mMusicing) {
+            types |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            // Already set up when music started. Don't ask again from the background.
+            if (mForeground && mForegroundTypes == types) return;
+        }
 		if ( ! mPrefs.getBoolean(MainActivity.P_NEEDS_NOTIF, false ) ) {
 			Editor e = mPrefs.edit();
 			e.putBoolean(MainActivity.P_NEEDS_NOTIF, true);
@@ -250,19 +260,30 @@ public class StrobeService extends Service {
 //	    notificationManager.notify(N_FOREGROUND, notification);
 		
 	    if (Build.VERSION.SDK_INT >= 34) {
-            int types = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
-            if (isAuxPlaying()) {
-                types |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+            try {
+                startForeground(N_FOREGROUND, notification, types);
+            } catch (SecurityException e) {
+                // The microphone type is refused when the app no longer counts as foreground.
+                if (!mMusicing) throw e;
+                Log.w("StrobeService", "Microphone foreground type refused", e);
+                if (mForeground) return;    // keep the access we already have
+                types &= ~android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                startForeground(N_FOREGROUND, notification, types);
             }
-            if (mMusicing) {
-                types |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
-            }
-            startForeground(N_FOREGROUND, notification, types);
         } else {
             startForeground(N_FOREGROUND, notification);
         }
 		
 		mForeground = true;
+		mForegroundTypes = types;
+	}
+
+	// Music is the only mode that is in the foreground while the app is visible.
+	public void endMusicing() {
+		if (!mMusicing)
+			return;
+		mMusicing = false;
+		endForeground();
 	}
 	
 	public void endForeground() {
@@ -270,6 +291,7 @@ public class StrobeService extends Service {
 			return;
 		stopForeground(true);
         mForeground = false;
+        mForegroundTypes = 0;
 	}
 	
 	public boolean isFlashReady() {

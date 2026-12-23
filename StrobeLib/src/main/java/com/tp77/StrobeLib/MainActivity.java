@@ -606,6 +606,9 @@ public class MainActivity extends FragmentActivity {
         }
     	
     	MyFragment mVolumeHandler = mFragments[mPager.getCurrentItem()];
+    	// Pattern shortcuts hide the pager, so no tab exists. Leave the keys to the system.
+    	if (mVolumeHandler == null)
+    		return super.dispatchKeyEvent(key);
     	
     	switch (keyCode) {
     	case KeyEvent.KEYCODE_VOLUME_DOWN:
@@ -917,7 +920,7 @@ public class MainActivity extends FragmentActivity {
 			if (mService.mStroberThread == null) {
 				mService.mFlashing = false;
 				mService.mTorch = false;
-				mService.mMusicing = false;
+				mService.endMusicing();
 				mService.startTheStrober();
 
 				if (mPrefs.getBoolean(P_TORCH_ON, false)) {
@@ -1239,7 +1242,7 @@ public class MainActivity extends FragmentActivity {
 		if (mBpmUpdater != null)
 			mBpmUpdater.sendEmptyMessage(-1);
 		mService.controlUpdate(null, false, true, false, S_OTHER);
-		mService.mMusicing = false;
+		mService.endMusicing();
 		setTorchCheck();
 		setProperBrightness();
 		setWakeLock(true);
@@ -1255,7 +1258,7 @@ public class MainActivity extends FragmentActivity {
 		mService.controlUpdate(null, false, false, false, S_OTHER);
 		setProperBrightness();
 		setTorchCheck();
-		mService.mMusicing = false;
+		mService.endMusicing();
 	}
 	
 	public void startFlashing(int[] flashes, boolean loop, int who) {
@@ -1280,7 +1283,7 @@ public class MainActivity extends FragmentActivity {
 			return;
 		if (mBpmUpdater != null)
 			mBpmUpdater.sendEmptyMessage(-1);
-		mService.mMusicing = false;
+		mService.endMusicing();
 //		String to_toast = "";
 //		for ( int flash : flashes ) {
 //			to_toast += " " + Integer.toString(flash);
@@ -1307,7 +1310,7 @@ public class MainActivity extends FragmentActivity {
 			mBpmUpdater.sendEmptyMessage(-1);
 		if (mService.mFlashing)
 			mService.controlUpdate(flashes, true, false, loop, mService.mWhoStartedIt);
-		mService.mMusicing = false;
+		mService.endMusicing();
 	}
 	
 	public void stopFlashing() {
@@ -1316,7 +1319,7 @@ public class MainActivity extends FragmentActivity {
 			return;
 		if (mBpmUpdater != null)
 			mBpmUpdater.sendEmptyMessage(-1);
-		mService.mMusicing = false;
+		mService.endMusicing();
 		mService.controlUpdate(null, false, false, false, mService.mWhoStartedIt);
 		MainActivity.this.runOnUiThread(new Runnable() {
 			@Override
@@ -1334,6 +1337,9 @@ public class MainActivity extends FragmentActivity {
 			return;
 		stopFlashing();
 		mService.startMusicing(false);
+		// Must happen while visible: once the screen turns off, onPause is too late for the microphone.
+		if (mPrefs.getBoolean(SettingsFragment.P_PERSIST, true))
+			mService.goForeground();
 		setWakeLock(true);
 		setProperBrightness();
 	}
@@ -1343,7 +1349,7 @@ public class MainActivity extends FragmentActivity {
 			return;
 		if (mBpmUpdater != null)
 			mBpmUpdater.sendEmptyMessage(-1);
-		mService.mMusicing = false;
+		mService.endMusicing();
 		stopFlashing();
 	}
 	
@@ -1497,7 +1503,10 @@ public class MainActivity extends FragmentActivity {
 		public void onServiceConnected(ComponentName className, IBinder iBinder) {
 			mService = ((LocalBinder)iBinder).getService();
 			
-			mService.endForeground();
+			if (mService.mMusicing && mPrefs.getBoolean(SettingsFragment.P_PERSIST, true))
+				mService.goForeground();	// music keeps its microphone access for the next onPause
+			else
+				mService.endForeground();
 
 			mService.mServiceException = new Handler() {
 				@Override

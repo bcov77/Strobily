@@ -404,6 +404,8 @@ public class StrobeLibActivity extends Activity {
     			|| !(mService.mRunning || mService.mTorch)) {
     		if (mService != null) {
     			mService.stopTheStrober(false);
+    			// The strobe thread releases the camera itself if a camera command fails.
+    			mCamera = mService.mCamera;
     			mService.mBound = false;
     			mService.stopSelf();
     			unbindService(mTheServiceConnection);
@@ -1774,8 +1776,13 @@ public class StrobeLibActivity extends Activity {
     		mRoot.setBackgroundColor(Color.BLACK);
     	}
     	else {
-	    	if (mCamera != null)
-	    		mCamera.setParameters(mParamOff);
+	    	if (mCamera != null) {
+	    		try {
+	    			mCamera.setParameters(mParamOff);
+	    		} catch (RuntimeException e) {
+	    			e.printStackTrace();		// camera failed or was already released
+	    		}
+	    	}
     	}
     }
     

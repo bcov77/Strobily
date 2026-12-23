@@ -34,7 +34,8 @@
         \n - It might not work right
         \n\nSo if you\'re interested, click the link below. You always have the choice to leave the beta if you get annoyed.</string>
         
-    <string name="new_version_text">- Updated API so Google Play will keep hosting
+    <string name="new_version_text">- Fixed many bugs
+        \n- Updated API so Google Play will keep hosting
         \n- Added Brightness option
         \n- Added AUX mode
         </string>

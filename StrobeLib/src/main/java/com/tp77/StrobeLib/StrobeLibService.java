@@ -99,6 +99,7 @@ public class StrobeLibService extends Service {
 					mCamera.stopPreview();
 				} catch (Exception e) {}
 				mCamera.release();
+				mCamera = null;
 			}
 		}
 		setWakeLock(false);
